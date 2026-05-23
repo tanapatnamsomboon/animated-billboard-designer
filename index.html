@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Animated Billboard Designer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #1a1a2e;
+      color: #e0e0e0;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: 280px;
+      min-width: 280px;
+      background: #16213e;
+      border-right: 1px solid #0f3460;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      overflow-y: auto;
+    }
+
+    #sidebar h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: #e94560;
+      padding: 16px;
+      border-bottom: 1px solid #0f3460;
+    }
+
+    .panel {
+      padding: 14px 16px;
+      border-bottom: 1px solid #0f3460;
+    }
+
+    .panel-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #888;
+      margin-bottom: 10px;
+    }
+
+    /* Mode buttons */
+    #mode-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mode-btn {
+      flex: 1;
+      padding: 7px 6px;
+      border: 1px solid #0f3460;
+      border-radius: 6px;
+      background: #1a1a2e;
+      color: #ccc;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .mode-btn:hover { border-color: #e94560; color: #fff; }
+    .mode-btn.active { background: #e94560; border-color: #e94560; color: #fff; font-weight: 600; }
+
+    /* Status bar */
+    #status-bar {
+      background: #0f3460;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.7;
+      color: #aac;
+    }
+    #status-bar span { color: #fff; font-weight: 600; }
+    #pts-progress {
+      height: 4px;
+      background: #1a1a2e;
+      border-radius: 2px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    #pts-fill {
+      height: 100%;
+      background: #e94560;
+      border-radius: 2px;
+      transition: width 0.2s;
+      width: 0%;
+    }
+
+    /* Shape list */
+    #shape-list { display: flex; flex-direction: column; gap: 6px; }
+    .shape-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid #0f3460;
+      border-radius: 6px;
+      background: #1a1a2e;
+      cursor: pointer;
+      font-size: 13px;
+      transition: border-color 0.15s;
+    }
+    .shape-item:hover { border-color: #e94560; }
+    .shape-item.active { border-color: #e94560; background: #2a1a2e; }
+    .shape-color { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .shape-name { flex: 1; }
+    .shape-pts { font-size: 11px; color: #666; }
+    .shape-del {
+      background: none;
+      border: none;
+      color: #555;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 0 2px;
+      line-height: 1;
+    }
+    .shape-del:hover { color: #e94560; }
+
+    /* Buttons */
+    .btn {
+      width: 100%;
+      padding: 9px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: opacity 0.15s;
+    }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn-primary { background: #e94560; color: #fff; }
+    .btn-primary:not(:disabled):hover { opacity: 0.85; }
+    .btn-secondary { background: #0f3460; color: #ccc; }
+    .btn-secondary:not(:disabled):hover { background: #1a4a80; color: #fff; }
+    .btn-success { background: #2ecc71; color: #111; }
+    .btn-success:not(:disabled):hover { opacity: 0.85; }
+    .btn-group { display: flex; flex-direction: column; gap: 6px; }
+
+    /* Curve count setting */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #aaa;
+      margin-bottom: 8px;
+    }
+    .setting-row input[type=number] {
+      width: 56px;
+      background: #1a1a2e;
+      border: 1px solid #0f3460;
+      border-radius: 4px;
+      color: #fff;
+      padding: 4px 6px;
+      font-size: 13px;
+      text-align: center;
+    }
+    .setting-row input[type=range] {
+      flex: 1;
+      margin: 0 8px;
+      accent-color: #e94560;
+    }
+
+    /* Animation controls */
+    #anim-controls { display: flex; flex-direction: column; gap: 8px; }
+    #anim-controls label { font-size: 12px; color: #888; }
+    #anim-controls select, #anim-controls input[type=range] {
+      width: 100%;
+      background: #1a1a2e;
+      border: 1px solid #0f3460;
+      border-radius: 4px;
+      color: #fff;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+    #anim-controls input[type=range] { padding: 0; accent-color: #e94560; }
+
+    #speed-val { color: #fff; font-weight: 600; }
+
+    /* ── Canvas area ── */
+    #canvas-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #toolbar {
+      height: 42px;
+      background: #16213e;
+      border-bottom: 1px solid #0f3460;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 14px;
+      font-size: 12px;
+      color: #888;
+      flex-shrink: 0;
+    }
+    #toolbar b { color: #e94560; }
+    #toolbar .sep { width: 1px; height: 20px; background: #0f3460; margin: 0 4px; }
+
+    #canvas-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: #111;
+      cursor: crosshair;
+    }
+    #canvas-container.mode-select { cursor: default; }
+    #canvas-container.mode-animate { cursor: default; }
+
+    canvas {
+      display: block;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: #1e1e2e;
+      border: 1px solid #2a2a4a;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      background: #e94560;
+      color: #fff;
+      padding: 10px 22px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      pointer-events: none;
+      transition: transform 0.3s ease;
+      z-index: 100;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Hint overlay */
+    #hint {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      background: rgba(0,0,0,0.6);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 11px;
+      color: #888;
+      line-height: 1.8;
+      pointer-events: none;
+    }
+    #hint b { color: #e94560; }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════ SIDEBAR ══════════════ -->
+<aside id="sidebar">
+  <h1>Billboard Designer</h1>
+
+  <!-- Mode -->
+  <div class="panel">
+    <div class="panel-title">Mode</div>
+    <div id="mode-btns">
+      <button class="mode-btn active" data-mode="draw">Draw</button>
+      <button class="mode-btn" data-mode="select">Edit</button>
+      <button class="mode-btn" data-mode="animate">Animate</button>
+    </div>
+  </div>
+
+  <!-- Draw settings -->
+  <div class="panel" id="panel-draw">
+    <div class="panel-title">Shape Settings</div>
+    <div class="setting-row">
+      <span>Curves per shape</span>
+      <input type="number" id="curves-per-shape" min="1" max="16" value="4" />
+    </div>
+    <div id="status-bar">
+      <div>Mode: <span id="st-mode">Drawing new shape</span></div>
+      <div>Points: <span id="st-pts">0</span> / <span id="st-total">0</span></div>
+      <div>Segment: <span id="st-seg">–</span></div>
+      <div id="pts-progress"><div id="pts-fill"></div></div>
+    </div>
+    <br/>
+    <div class="btn-group">
+      <button class="btn btn-primary" id="btn-finish">Finish Shape</button>
+      <button class="btn btn-secondary" id="btn-cancel">Cancel / Clear</button>
+    </div>
+  </div>
+
+  <!-- Shapes list -->
+  <div class="panel">
+    <div class="panel-title">Shapes (<span id="shape-count">0</span>)</div>
+    <div id="shape-list"></div>
+  </div>
+
+  <!-- Animation -->
+  <div class="panel" id="panel-animate">
+    <div class="panel-title">Animation</div>
+    <div id="anim-controls">
+      <label>Easing
+        <select id="easing-select">
+          <option value="linear">Linear</option>
+          <option value="easeInOut" selected>Ease In-Out (Sine)</option>
+          <option value="easeInOutCubic">Ease In-Out (Cubic)</option>
+          <option value="easeInOutElastic">Elastic</option>
+        </select>
+      </label>
+      <label>Speed — <span id="speed-val">2.0</span>s per transition
+        <input type="range" id="speed-range" min="0.5" max="6" step="0.5" value="2" />
+      </label>
+      <label>
+        <input type="checkbox" id="show-ctrl-pts" checked /> Show control points
+      </label>
+    </div>
+    <br/>
+    <div class="btn-group">
+      <button class="btn btn-success" id="btn-play" disabled>Play Animation</button>
+      <button class="btn btn-secondary" id="btn-stop" disabled>Stop</button>
+    </div>
+  </div>
+</aside>
+
+<!-- ══════════════ CANVAS ══════════════ -->
+<div id="canvas-wrap">
+  <div id="toolbar">
+    <b>Animated Billboard Designer</b>
+    <span class="sep"></span>
+    <span id="tb-hint">Click canvas to place control points — left-click: anchor, right-click: handle</span>
+  </div>
+  <div id="canvas-container">
+    <canvas id="main-canvas" width="800" height="600"></canvas>
+    <div id="hint">
+      <b>Draw mode:</b><br/>
+      Left-click → place point<br/>
+      Right-click → undo last point<br/>
+      Finish → close shape
+    </div>
+  </div>
+</div>
+
+<div id="toast">Message</div>
+
+<script type="module" src="js/bezier.js"></script>
+<script type="module" src="js/shape.js"></script>
+<script type="module" src="js/animator.js"></script>
+<script type="module" src="js/ui.js"></script>
+<script type="module" src="js/app.js"></script>
+
+</body>
+</html>
