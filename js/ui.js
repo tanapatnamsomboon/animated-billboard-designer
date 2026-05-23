@@ -1,8 +1,4 @@
-// UI: DOM wiring, event handlers, canvas rendering for draw/edit modes
-
-import { drawShape, drawHandles, hitTest, buildSegments } from './bezier.js';
-
-// ── Toast helper ─────────────────────────────────────────────────────────────
+import { drawShape, drawHandles, hitTest } from './bezier.js';
 
 let _toastTimer = null;
 export function toast(msg, duration = 2500) {
@@ -12,8 +8,6 @@ export function toast(msg, duration = 2500) {
   clearTimeout(_toastTimer);
   _toastTimer = setTimeout(() => el.classList.remove('show'), duration);
 }
-
-// ── Shape list renderer ───────────────────────────────────────────────────────
 
 export function renderShapeList(shapes, selectedId, onSelect, onDelete) {
   const list = document.getElementById('shape-list');
@@ -36,23 +30,15 @@ export function renderShapeList(shapes, selectedId, onSelect, onDelete) {
   });
 }
 
-// ── Status bar updater ────────────────────────────────────────────────────────
-
 export function updateStatus(builder) {
-  const curvesN = builder.curvesCount;
-  const placed = builder.placed;
-  const total = builder.totalPts;
-  const seg = builder.currentSegment;
   const posNames = ['anchor', 'handle 1', 'handle 2'];
-
+  const { placed, totalPts, curvesCount, currentSegment, posInSegment } = builder;
   document.getElementById('st-pts').textContent = placed;
-  document.getElementById('st-total').textContent = total;
+  document.getElementById('st-total').textContent = totalPts;
   document.getElementById('st-seg').textContent =
-    placed < total ? `Curve ${seg + 1}/${curvesN} — ${posNames[builder.posInSegment]}` : 'Done';
-  document.getElementById('pts-fill').style.width = `${(placed / total) * 100}%`;
+    placed < totalPts ? `Curve ${currentSegment + 1}/${curvesCount} — ${posNames[posInSegment]}` : 'Done';
+  document.getElementById('pts-fill').style.width = `${(placed / totalPts) * 100}%`;
 }
-
-// ── Canvas renderer (draw + edit modes) ──────────────────────────────────────
 
 export class CanvasRenderer {
   constructor(canvas) {
@@ -60,31 +46,26 @@ export class CanvasRenderer {
     this.ctx = canvas.getContext('2d');
     this.shapes = [];
     this.selectedId = null;
-    this.builder = null;       // ShapeBuilder | null
-    this.mousePos = null;      // {x,y} cursor for live preview
-    this.mode = 'draw';        // 'draw' | 'select'
-    this.dragIdx = -1;         // index of point being dragged in edit mode
-    this.editShape = null;     // Shape being edited (reference)
+    this.builder = null;
+    this.mousePos = null;
+    this.mode = 'draw';
+    this.dragIdx = -1;
+    this.editShape = null;
   }
 
   render() {
     const { ctx, canvas } = this;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // draw grid
     this._drawGrid();
 
-    // draw completed shapes
     this.shapes.forEach(s => {
       const isSelected = s.id === this.selectedId;
-      const alpha = isSelected ? 'aa' : '33';
-      drawShape(ctx, s.segments, s.color + alpha, s.color, isSelected ? 2.5 : 1.5);
+      drawShape(ctx, s.segments, s.color + (isSelected ? 'aa' : '33'), s.color, isSelected ? 2.5 : 1.5);
       if (isSelected && this.mode === 'select') {
         s.segments.forEach(seg => drawHandles(ctx, seg, s.color, '#4fc3f7'));
       }
     });
 
-    // draw in-progress shape
     if (this.builder) this._drawBuilder();
   }
 
@@ -104,14 +85,12 @@ export class CanvasRenderer {
   _drawBuilder() {
     const { ctx, builder, mousePos } = this;
 
-    // completed preview segments
     const segs = builder.previewSegments();
     if (segs.length > 0) {
       drawShape(ctx, segs, 'rgba(233,69,96,0.15)', '#e94560', 2);
       segs.forEach(seg => drawHandles(ctx, seg));
     }
 
-    // placed dots
     builder.pts.forEach((p, i) => {
       const isAnchor = i % 3 === 0;
       ctx.beginPath();
@@ -120,7 +99,6 @@ export class CanvasRenderer {
       ctx.fill();
     });
 
-    // rubber-band line from last placed point to cursor
     if (mousePos && builder.pts.length > 0 && !builder.isComplete) {
       const last = builder.pts[builder.pts.length - 1];
       ctx.beginPath();
@@ -132,22 +110,12 @@ export class CanvasRenderer {
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // ghost cursor dot
       ctx.beginPath();
       ctx.arc(mousePos.x, mousePos.y, 4, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(233,69,96,0.5)';
       ctx.fill();
     }
-
-    // closing preview: when last segment's handle2 is placed, show closing line
-    if (builder.placed === builder.totalPts - 0 && builder.pts.length > 3) {
-      const first = builder.pts[0];
-      const lastSeg = builder.pts.slice(-3);
-      // preview last closing segment if we have enough pts
-    }
   }
-
-  // ── Edit mode drag ──────────────────────────────────────────────────────────
 
   startDrag(mx, my) {
     if (!this.editShape) return false;
@@ -160,7 +128,6 @@ export class CanvasRenderer {
   doDrag(mx, my) {
     if (this.dragIdx === -1 || !this.editShape) return;
     this.editShape.movePoint(this.dragIdx, mx, my);
-    // rebuild segments already done inside movePoint
     this.render();
   }
 
@@ -168,8 +135,6 @@ export class CanvasRenderer {
     this.dragIdx = -1;
   }
 }
-
-// ── Mode & toolbar wiring ─────────────────────────────────────────────────────
 
 export function bindModeButtons(onChange) {
   document.querySelectorAll('.mode-btn').forEach(btn => {

@@ -1,5 +1,3 @@
-// Main application — state management and event wiring
-
 import { ShapeBuilder } from './shape.js';
 import { alignStartPoint } from './bezier.js';
 import { Animator } from './animator.js';
@@ -9,25 +7,18 @@ import {
   setPlayEnabled, setStopEnabled,
 } from './ui.js';
 
-// ── State ─────────────────────────────────────────────────────────────────────
-
 const state = {
-  shapes: [],          // Shape[]
+  shapes: [],
   selectedId: null,
-  mode: 'draw',        // 'draw' | 'select' | 'animate'
-  builder: null,       // ShapeBuilder | null
+  mode: 'draw',
+  builder: null,
   shapeCounter: 0,
 };
 
-// ── DOM refs ──────────────────────────────────────────────────────────────────
-
 const canvas = document.getElementById('main-canvas');
 const container = document.getElementById('canvas-container');
-
 const renderer = new CanvasRenderer(canvas);
 const animator = new Animator(canvas);
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
 
 function curvesPerShape() {
   return parseInt(document.getElementById('curves-per-shape').value, 10) || 4;
@@ -75,8 +66,6 @@ function startNewBuilder() {
   updateStatus(state.builder);
 }
 
-// ── Mode switching ────────────────────────────────────────────────────────────
-
 const HINTS = {
   draw: `<b>Draw mode:</b><br/>Left-click → place point<br/>Right-click → undo last<br/>Click "Finish Shape" when done`,
   select: `<b>Edit mode:</b><br/>Click a shape to select<br/>Drag control points to move`,
@@ -86,30 +75,24 @@ const HINTS = {
 function setMode(mode) {
   state.mode = mode;
   container.className = `mode-${mode}`;
-
   animator.stop();
   setStopEnabled(false);
   setPlayEnabled(state.shapes.length >= 2);
-
   setHintBox(HINTS[mode]);
 
   if (mode === 'draw') {
     setToolbarHint('Place control points: anchor → handle1 → handle2 → repeat');
     if (!state.builder) startNewBuilder();
-  } else if (mode === 'select') {
-    setToolbarHint('Click a shape to select, then drag its control points');
-    state.builder = null;
-    renderer.builder = null;
   } else {
-    setToolbarHint('Press Play to start the morphing animation');
+    setToolbarHint(mode === 'select'
+      ? 'Click a shape to select, then drag its control points'
+      : 'Press Play to start the morphing animation');
     state.builder = null;
     renderer.builder = null;
   }
 
   refreshCanvas();
 }
-
-// ── Canvas mouse events ───────────────────────────────────────────────────────
 
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -134,7 +117,7 @@ canvas.addEventListener('mousedown', e => {
 
   if (state.mode === 'select') {
     if (!renderer.startDrag(pos.x, pos.y)) {
-      // click on empty — try to select a shape by proximity to its points
+      // no handle hit — find nearest shape by closest control point
       let found = null;
       let bestD = Infinity;
       state.shapes.forEach(s => {
@@ -148,7 +131,6 @@ canvas.addEventListener('mousedown', e => {
     return;
   }
 
-  // draw mode
   if (!state.builder) startNewBuilder();
   const b = state.builder;
 
@@ -161,19 +143,12 @@ canvas.addEventListener('mousedown', e => {
 
   b.addPoint(pos.x, pos.y);
   updateStatus(b);
-
-  if (b.isComplete) {
-    finishShape();
-  } else {
-    refreshCanvas();
-  }
+  if (b.isComplete) finishShape(); else refreshCanvas();
 });
 
 canvas.addEventListener('mouseup', () => {
   if (state.mode === 'select') renderer.endDrag();
 });
-
-// ── Finish / cancel ───────────────────────────────────────────────────────────
 
 function finishShape() {
   const b = state.builder;
@@ -184,13 +159,12 @@ function finishShape() {
 
   state.shapeCounter++;
   const name = `Shape ${state.shapeCounter}`;
-
-  // Align to first shape's start point to reduce twisting
   let newShape = b.build(name);
+
+  // Align new shape's start point to shape[0] to reduce morph twisting
   if (state.shapes.length > 0 && state.shapes[0].pointCount === newShape.pointCount) {
     const aligned = alignStartPoint(newShape.flatPts, state.shapes[0].flatPts[0]);
     newShape.flatPts = aligned;
-    // rebuild segments after alignment
     const n = newShape.flatPts.length;
     const k = n / 3;
     const segs = [];
@@ -205,7 +179,6 @@ function finishShape() {
     newShape.segments = segs;
   }
 
-  // Check point-count compatibility
   if (state.shapes.length > 0) {
     const expected = state.shapes[0].pointCount;
     if (newShape.pointCount !== expected) {
@@ -224,7 +197,6 @@ function finishShape() {
   refreshShapeList();
   refreshCanvas();
   toast(`${name} added! (${newShape.pointCount} pts)`);
-
   startNewBuilder();
 }
 
@@ -241,8 +213,6 @@ document.getElementById('btn-cancel').addEventListener('click', () => {
   refreshCanvas();
   toast('Canvas cleared — start drawing');
 });
-
-// ── Animation controls ────────────────────────────────────────────────────────
 
 document.getElementById('btn-play').addEventListener('click', () => {
   if (state.shapes.length < 2) { toast('Add at least 2 shapes first'); return; }
@@ -262,9 +232,7 @@ document.getElementById('btn-stop').addEventListener('click', () => {
 });
 
 document.getElementById('easing-select').addEventListener('change', () => {
-  if (animator.running) {
-    animator.easingName = document.getElementById('easing-select').value;
-  }
+  if (animator.running) animator.easingName = document.getElementById('easing-select').value;
 });
 
 document.getElementById('speed-range').addEventListener('input', e => {
@@ -280,8 +248,6 @@ document.getElementById('curves-per-shape').addEventListener('change', () => {
   if (state.mode === 'draw') startNewBuilder();
 });
 
-// ── Helper: switch mode UI without full setMode side-effects ──────────────────
-
 function setMode_noswitch(mode) {
   state.mode = mode;
   container.className = `mode-${mode}`;
@@ -290,11 +256,6 @@ function setMode_noswitch(mode) {
   });
 }
 
-// ── Mode buttons ──────────────────────────────────────────────────────────────
-
 bindModeButtons(mode => setMode(mode));
-
-// ── Boot ──────────────────────────────────────────────────────────────────────
-
 setMode('draw');
 refreshShapeList();

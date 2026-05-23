@@ -1,8 +1,4 @@
-// Animation engine: easing functions + morphing loop
-
 import { interpolatePts, buildSegments, drawShape, drawHandles } from './bezier.js';
-
-// ── Easing functions ────────────────────────────────────────────────────────
 
 const EASING = {
   linear: t => t,
@@ -21,17 +17,14 @@ export function getEasingFn(name) {
   return EASING[name] || EASING.easeInOut;
 }
 
-// ── Animator class ──────────────────────────────────────────────────────────
-
 export class Animator {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.shapes = [];          // Shape[] — must all have same pointCount
+    this.shapes = [];
     this.easingName = 'easeInOut';
-    this.transitionMs = 2000;  // ms per A→B transition
+    this.transitionMs = 2000;
     this.showHandles = true;
-
     this._rafId = null;
     this._startTime = null;
     this._running = false;
@@ -59,15 +52,12 @@ export class Animator {
     const elapsed = timestamp - this._startTime;
     const totalCycle = this.transitionMs * this.shapes.length;
     const cyclePos = elapsed % totalCycle;
-
     const segIdx = Math.floor(cyclePos / this.transitionMs);
     const localT = (cyclePos % this.transitionMs) / this.transitionMs;
 
     const fromShape = this.shapes[segIdx];
     const toShape = this.shapes[(segIdx + 1) % this.shapes.length];
-
-    const easeFn = getEasingFn(this.easingName);
-    const t = easeFn(localT);
+    const t = getEasingFn(this.easingName)(localT);
 
     const morphedPts = interpolatePts(fromShape.flatPts, toShape.flatPts, t);
     const segs = buildSegments(morphedPts);
@@ -80,8 +70,7 @@ export class Animator {
     const { ctx, canvas } = this;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // interpolate fill/stroke color
-    const fill = lerpColor(colorA + '33', colorB + '33', t);
+    const fill = lerpColor(colorA, colorB, t, 0.2);
     const stroke = lerpColor(colorA, colorB, t);
 
     drawShape(ctx, segs, fill, stroke, 2.5);
@@ -89,31 +78,28 @@ export class Animator {
     if (this.showHandles) {
       const k = flatPts.length / 3;
       for (let i = 0; i < k; i++) {
-        const seg = [
+        drawHandles(ctx, [
           flatPts[3 * i],
           flatPts[3 * i + 1],
           flatPts[3 * i + 2],
           flatPts[(3 * i + 3) % flatPts.length],
-        ];
-        drawHandles(ctx, seg, stroke, '#4fc3f7');
+        ], stroke, '#4fc3f7');
       }
     }
   }
 }
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
-
 function hexToRgb(hex) {
   const h = hex.replace('#', '');
   const len = h.length === 3 ? 1 : 2;
-  const r = parseInt(h.substring(0, len), 16);
-  const g = parseInt(h.substring(len, len * 2), 16);
-  const b = parseInt(h.substring(len * 2, len * 3), 16);
-  return [r, g, b];
+  return [
+    parseInt(h.substring(0, len), 16),
+    parseInt(h.substring(len, len * 2), 16),
+    parseInt(h.substring(len * 2, len * 3), 16),
+  ];
 }
 
-function lerpColor(hexA, hexB, t) {
-  // Strip alpha suffix if present
+function lerpColor(hexA, hexB, t, alpha = 1) {
   const a = hexA.length > 7 ? hexA.slice(0, 7) : hexA;
   const b = hexB.length > 7 ? hexB.slice(0, 7) : hexB;
   const [r1, g1, b1] = hexToRgb(a);
@@ -121,5 +107,5 @@ function lerpColor(hexA, hexB, t) {
   const r = Math.round(r1 + (r2 - r1) * t);
   const g = Math.round(g1 + (g2 - g1) * t);
   const bl = Math.round(b1 + (b2 - b1) * t);
-  return `rgb(${r},${g},${bl})`;
+  return `rgba(${r},${g},${bl},${alpha})`;
 }
